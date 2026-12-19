@@ -48,7 +48,7 @@ class Messenger(val app: Application) : AndroidViewModel(app) {
         private set
     var autoClean by mutableStateOf(prefs.getBoolean("autoClean",false))
         private set
-    fun setAutoClean(value: Boolean) {
+    fun changeAutoClean(value: Boolean) {
         prefs.edit().putBoolean("autoClean",value).apply()
         autoClean = value
         if(value && stage=="Чаты") maybeClean()

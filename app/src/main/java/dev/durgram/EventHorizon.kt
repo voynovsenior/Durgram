@@ -82,7 +82,7 @@ fun SecurityCenter(m: Messenger) {
                 ProxyPanel(m)
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Text("Очищать медиакеш раз в сутки",Modifier.weight(1f))
-                    Switch(m.autoClean,m::setAutoClean)
+                    Switch(m.autoClean,m::changeAutoClean)
                 }
                 OutlinedButton(onClick=m::cleanMedia) { Text("Очистить медиакеш") }
                 OutlinedButton(onClick=m::storage) { Text("Обновить размер хранилища") }

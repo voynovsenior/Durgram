@@ -15,6 +15,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
+          cache: gradle
       - name: Install pinned Android SDK packages
         run: |
           sdk="$RUNNER_TEMP/durgram-sdk"
