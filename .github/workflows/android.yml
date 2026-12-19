@@ -15,7 +15,21 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - run: sdkmanager 'platforms;android-35' 'build-tools;34.0.0'
+      - name: Install pinned Android SDK packages
+        run: |
+          sdk="$RUNNER_TEMP/durgram-sdk"
+          mkdir -p "$sdk/platforms" "$sdk/build-tools" "$RUNNER_TEMP/sdk-download"
+          cd "$RUNNER_TEMP/sdk-download"
+          curl -fsSL --retry 3 https://dl.google.com/android/repository/platform-35_r02.zip -o platform.zip
+          curl -fsSL --retry 3 https://dl.google.com/android/repository/build-tools_r34-linux.zip -o build-tools.zip
+          echo "0988cacad01b38a18a47bac14a0695f246bc76c1b06c0eeb8eb0dc825ab0c8e0  platform.zip" | sha256sum -c
+          echo "e858c4b60069d0431051b225d384413b1643e1289b00a4825aed347f25bd510f  build-tools.zip" | sha256sum -c
+          unzip -q platform.zip -d platform
+          unzip -q build-tools.zip -d tools
+          mv platform/* "$sdk/platforms/android-35"
+          mv tools/* "$sdk/build-tools/34.0.0"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
       - run: python3 scripts/tdlib.py
       - run: rustup toolchain install 1.85.1 --profile minimal
       - run: ./scripts/policy.sh
