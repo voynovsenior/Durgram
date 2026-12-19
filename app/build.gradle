@@ -1,0 +1,31 @@
+plugins {
+    id 'com.android.application'
+    id 'org.jetbrains.kotlin.android'
+    id 'org.jetbrains.kotlin.plugin.compose'
+}
+android {
+    namespace 'dev.durgram'
+    compileSdk 35
+    useLibrary 'android.test.runner'
+    useLibrary 'android.test.base'
+    defaultConfig {
+        applicationId 'dev.durgram'
+        minSdk 26
+        testInstrumentationRunner 'android.test.InstrumentationTestRunner'
+        targetSdk 35
+        versionCode 2
+        versionName '0.2.0-alpha'
+        ndk { abiFilters 'arm64-v8a' }
+    }
+    sourceSets.main.java.srcDir 'vendor/java'
+    sourceSets.main.jniLibs.srcDir 'vendor/jniLibs'
+    buildFeatures { compose true }
+    compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
+    kotlinOptions { jvmTarget = '17' }
+}
+dependencies {
+    implementation 'androidx.activity:activity-compose:1.9.3'
+    implementation 'androidx.lifecycle:lifecycle-viewmodel-ktx:2.8.7'
+    implementation platform('androidx.compose:compose-bom:2024.12.01')
+    implementation 'androidx.compose.material3:material3'
+}
