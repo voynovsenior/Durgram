@@ -52,6 +52,7 @@ class Vault(private val context: Context) {
     }
 
     fun databaseKey() = read("session.key") ?: ByteArray(32).also {
+        check(File(context.noBackupFilesDir,"telegram").listFiles().isNullOrEmpty()) { "Missing database key" }
         SecureRandom().nextBytes(it)
         write("session.key", it)
     }

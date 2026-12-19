@@ -9,6 +9,10 @@ import org.drinkless.tdlib.Client
 import org.drinkless.tdlib.TdApi as T
 import java.io.File
 
+class DurgramApp : Application() {
+    val messenger by lazy { Messenger(this) }
+}
+
 object OutboundPolicy {
     external fun permits(secretOnly: Boolean, isSecretChat: Boolean): Boolean
 }
@@ -27,6 +31,8 @@ class Messenger(val app: Application) : AndroidViewModel(app) {
     val previews = mutableStateMapOf<Long,String>()
     val unread = mutableStateMapOf<Long,Int>()
     var connection by mutableStateOf("Ожидание")
+        private set
+    var activeProxy by mutableStateOf("Прямое соединение")
         private set
     var storageLabel by mutableStateOf("не измерено")
         private set
@@ -149,7 +155,7 @@ class Messenger(val app: Application) : AndroidViewModel(app) {
                     is T.AuthorizationStateWaitPassword -> "Пароль 2FA"
                     is T.AuthorizationStateWaitEmailAddress -> "Почта"
                     is T.AuthorizationStateWaitEmailCode -> "Код из письма"
-                    is T.AuthorizationStateReady -> { refresh(); storage(); maybeClean(); "Чаты" }
+                    is T.AuthorizationStateReady -> { refresh(); storage(); refreshProxy(); maybeClean(); "Чаты" }
                     is T.AuthorizationStateClosed -> { selected=null; generation++; messages.clear(); chats.clear(); order.clear(); previews.clear(); unread.clear(); connect(); "Запуск" }
                     is T.AuthorizationStateLoggingOut, is T.AuthorizationStateClosing -> "Завершение сеанса"
                     else -> "Способ входа пока не поддерживается"
@@ -197,6 +203,28 @@ class Messenger(val app: Application) : AndroidViewModel(app) {
     }
     private fun preview(id: Long, msg: T.Message?) {
         previews[id] = (msg?.content as? T.MessageText)?.text?.text ?: if(msg==null) "" else "Вложение"
+    }
+    fun refreshProxy() {
+        send(T.GetProxies()) { result ->
+            val proxy = (result as T.AddedProxies).proxies.firstOrNull { it.isEnabled }
+            activeProxy = proxy?.let { "${it.proxy.server}:${it.proxy.port}" } ?: "Прямое соединение"
+        }
+    }
+    fun setProxy(host: String, port: String, user: String, password: String, mtproto: Boolean) {
+        val number = port.toIntOrNull()
+        if(host.isBlank() || host.any { it.isWhitespace() } || number == null || number !in 1..65535) {
+            notice = "Проверь адрес и порт прокси"
+            return
+        }
+        if(mtproto && password.isBlank()) {
+            notice = "Введи secret MTProxy"
+            return
+        }
+        val type = if(mtproto) T.ProxyTypeMtproto(password) else T.ProxyTypeSocks5(user,password)
+        send(T.AddProxy(T.Proxy(host,number,type),true,"DURgram")) { refreshProxy(); notice="Прокси выбран" }
+    }
+    fun directConnection() {
+        send(T.DisableProxy()) { refreshProxy() }
     }
     fun storage() {
         send(T.GetStorageStatisticsFast()) { result ->

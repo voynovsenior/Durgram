@@ -35,5 +35,5 @@ for name in ["Client", "TdApi"]:
 for lib in ["libtdjni", "libcryptox", "libsslx"]:
     prefix = "src/main/libs/arm64-v8a/" if lib == "libtdjni" else "openssl/arm64-v8a/lib/"
     install(prefix + lib + ".so", "jniLibs/arm64-v8a/" + lib + ".so", True)
-install("LICENCE", "TDLib-LICENCE")
-fetch("https://raw.githubusercontent.com/openssl/openssl/openssl-3.5.0/LICENSE.txt", OUT / "OpenSSL-LICENSE")
+install("LICENCE", "licenses/TDLib-LICENCE")
+fetch("https://raw.githubusercontent.com/openssl/openssl/openssl-3.5.0/LICENSE.txt", OUT / "licenses/OpenSSL-LICENSE")
