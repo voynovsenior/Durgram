@@ -34,7 +34,7 @@ jobs:
       - run: python3 scripts/tdlib.py
       - run: rustup toolchain install 1.85.1 --profile minimal
       - run: ./scripts/policy.sh
-      - run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
+      - run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
       - name: Verify and package
         run: |
           mkdir -p dist
@@ -47,6 +47,7 @@ jobs:
         with:
           name: DURgram-arm64-alpha
           path: dist/
+      - run: ./gradlew :app:lintDebug
   publish:
     needs: build
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
@@ -66,5 +67,5 @@ jobs:
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release already exists"
           else
-            gh release create "$tag" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "DURgram Event Horizon $tag" --notes "Android arm64 debug build. Rust policy tests, compilation, lint and APK signature checks passed. Device tests and independent security audit are pending."
+            gh release create "$tag" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "DURgram Event Horizon $tag" --notes "Android arm64 debug build. Rust policy tests, compilation, application lint (generated TdApi excluded) and APK signature checks passed. Device tests and independent security audit are pending."
           fi

@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<lint>
+    <!-- TDLib's generated API is larger than the IntelliJ lint parser limit.
+         Keep LintError enabled for every other source file. -->
+    <issue id="LintError">
+        <ignore path="vendor/java/org/drinkless/tdlib/TdApi.java" />
+    </issue>
+</lint>

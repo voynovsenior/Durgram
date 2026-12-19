@@ -21,6 +21,7 @@ android {
     sourceSets.main.jniLibs.srcDir 'vendor/jniLibs'
     sourceSets.main.assets.srcDir 'vendor/licenses'
     buildFeatures { compose true }
+    lint { lintConfig file('lint.xml') }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     kotlinOptions { jvmTarget = '17' }
 }
