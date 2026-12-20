@@ -35,6 +35,9 @@ jobs:
       - run: rustup toolchain install 1.85.1 --profile minimal
       - run: ./scripts/policy.sh
       - run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+        env:
+          TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
+          TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
       - name: Verify and package
         run: |
           mkdir -p dist
@@ -50,7 +53,7 @@ jobs:
       - run: ./gradlew :app:lintDebug
   publish:
     needs: build
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -59,6 +62,11 @@ jobs:
         with:
           name: DURgram-arm64-alpha
           path: dist
+      - name: Require app credentials before publishing
+        env:
+          APP_ID: ${{ secrets.TELEGRAM_API_ID }}
+          APP_HASH: ${{ secrets.TELEGRAM_API_HASH }}
+        run: test -n "$APP_ID" && test "$APP_ID" -gt 0 && test -n "$APP_HASH"
       - name: Publish test prerelease
         env:
           GH_TOKEN: ${{ github.token }}

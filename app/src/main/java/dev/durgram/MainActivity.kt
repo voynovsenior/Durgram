@@ -1,5 +1,9 @@
 package dev.durgram
 
+import androidx.compose.animation.Crossfade
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import android.os.Bundle
 import android.app.KeyguardManager
 import android.app.Activity
@@ -89,7 +93,15 @@ private fun App(m: Messenger) {
             Column(Modifier.safeDrawingPadding().imePadding().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)) {
                 Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
                     HorizonHeader()
-                    TextButton(onClick={settings=!settings}) { Text(if(settings) "Готово" else "Настройки") }
+                    if (m.stage=="Чаты" && chat==null) {
+                        var menu by remember { mutableStateOf(false) }
+                        Box {
+                            TextButton(onClick={if(settings) settings=false else menu=true}) { Text(if(settings) "Назад" else "Меню") }
+                            DropdownMenu(expanded=menu,onDismissRequest={menu=false}) {
+                                DropdownMenuItem(text={Text("Настройки")},onClick={menu=false;settings=true})
+                            }
+                        }
+                    }
                 }
                 if (m.notice.isNotBlank()) Text(m.notice,color=colors.primary)
                 when {
@@ -105,7 +117,7 @@ private fun App(m: Messenger) {
                             TextButton(onClick={confirm=true}) { Text("Выйти из аккаунта") }
                         }
                     }
-                    m.stage!="Чаты" -> key(m.stage) { Login(m) }
+                    m.stage!="Чаты" -> Crossfade(m.stage,animationSpec=tween(220),label="Вход") { stage -> Login(m,stage) }
                     chat==null -> {
                         Row { Text("Чаты",Modifier.weight(1f),style=MaterialTheme.typography.titleLarge)
                             TextButton(onClick=m::refresh) { Text("Загрузить ещё") } }
@@ -117,7 +129,7 @@ private fun App(m: Messenger) {
                         LazyColumn(Modifier.weight(1f),verticalArrangement=Arrangement.spacedBy(7.dp)) {
                             items(rows,key={it.id}) { item ->
                                 Surface(shape=MaterialTheme.shapes.large,color=colors.surface,
-                                    modifier=Modifier.fillMaxWidth().clickable { m.open(item) }) {
+                                    modifier=Modifier.animateItem().fillMaxWidth().clickable { m.open(item) }) {
                                     Row(Modifier.padding(12.dp),verticalAlignment=Alignment.CenterVertically) {
                                         Surface(shape=CircleShape,color=colors.surfaceVariant) {
                                             Box(Modifier.size(46.dp),contentAlignment=Alignment.Center) {
@@ -219,19 +231,23 @@ private fun App(m: Messenger) {
 }
 
 @Composable
-private fun Login(m: Messenger) {
-    var first by remember { mutableStateOf("") }
-    var second by remember { mutableStateOf("") }
-    val api = m.stage=="Ключи приложения"
-    BlackHole(Modifier.fillMaxWidth().height(170.dp))
-    Text(m.stage,style=MaterialTheme.typography.titleLarge)
-    if (!api && m.stage !in listOf("Телефон","Код Telegram","Пароль 2FA","Почта","Код из письма")) return
-    if(api) Text("Введи API ID и API hash своего приложения с my.telegram.org.")
-    OutlinedTextField(first,{first=it},singleLine=true,label={Text(if(api) "API ID" else m.stage)},
-        visualTransformation=if(m.stage in listOf("Пароль 2FA","Код Telegram","Код из письма"))
-            PasswordVisualTransformation() else VisualTransformation.None)
-    if(api) OutlinedTextField(second,{second=it},singleLine=true,label={Text("API hash")},visualTransformation=PasswordVisualTransformation())
-    Button(enabled=first.isNotBlank() && (!api || second.isNotBlank()),onClick={
-        if(api) m.credentials(first.trim(),second.trim()) else m.authorize(first)
-    }) { Text("Продолжить") }
+private fun Login(m: Messenger, stage: String) {
+    var value by remember(stage) { mutableStateOf(if(stage=="Телефон") "+" else "") }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(14.dp)) {
+        BlackHole(Modifier.fillMaxWidth().height(100.dp))
+        Text(if(stage=="Телефон") "Номер телефона" else stage,style=MaterialTheme.typography.headlineSmall)
+        if(stage !in listOf("Телефон","Код Telegram","Пароль 2FA","Почта","Код из письма")) return@Column
+        val keyboard = when(stage) {
+            "Телефон" -> KeyboardType.Phone
+            "Код Telegram","Код из письма" -> KeyboardType.Number
+            "Почта" -> KeyboardType.Email
+            else -> KeyboardType.Password
+        }
+        if(stage=="Телефон") Text("Введи номер Telegram с кодом страны.")
+        OutlinedTextField(value,{value=it},Modifier.fillMaxWidth(),singleLine=true,
+            label={Text(stage)},keyboardOptions=KeyboardOptions(keyboardType=keyboard),
+            visualTransformation=if(stage=="Пароль 2FA") PasswordVisualTransformation() else VisualTransformation.None)
+        Button(enabled=stage==m.stage && value.trim().isNotEmpty() && value!="+",
+            onClick={m.authorize(value)},modifier=Modifier.fillMaxWidth()) { Text("Продолжить") }
+    }
 }

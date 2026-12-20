@@ -106,25 +106,18 @@ class Messenger(val app: Application) : AndroidViewModel(app) {
         if (stage=="Чаты") maybeClean()
     }
     private fun configure() {
-        val credentials = params ?: run { stage = "Ключи приложения"; return }
+        val credentials = params ?: if (BuildConfig.API_ID > 0 && BuildConfig.API_HASH.isNotEmpty())
+            "${BuildConfig.API_ID}|${BuildConfig.API_HASH}".toByteArray()
+        else { stage = "Сборка без реквизитов DURgram"; return }
         val fields = credentials.decodeToString().split('|',limit=2)
         val root = File(app.noBackupFilesDir,"telegram")
         val key = vault.databaseKey()
         try {
             send(T.SetTdlibParameters(false, root.path, File(root,"media").path, key,
                 true,true,true,true,fields[0].toInt(),fields[1],"ru","Android",
-                android.os.Build.VERSION.RELEASE,"0.2.0"))
+                android.os.Build.VERSION.RELEASE,"0.3.0"))
         } finally { key.fill(0) }
-        stage = "Ключи приложения"
-    }
-    fun credentials(id: String, hash: String) {
-        if ((id.toIntOrNull() ?: 0) <= 0 || !hash.matches(Regex("[a-fA-F0-9]{32}"))) {
-            notice = "Проверь API ID и API hash"; return
-        }
-        try {
-            params = "$id|$hash".toByteArray().also { vault.write("api.config",it) }
-            configure()
-        } catch (_: Exception) { notice = "Хранилище ключей недоступно" }
+        stage = "Подключение"
     }
     fun authorize(value: String) {
         val request: T.Function<*> = when(stage) {
