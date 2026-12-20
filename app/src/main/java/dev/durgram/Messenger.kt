@@ -204,6 +204,12 @@ class Messenger(val app: Application) : AndroidViewModel(app) {
     private fun preview(id: Long, msg: T.Message?) {
         previews[id] = (msg?.content as? T.MessageText)?.text?.text ?: if(msg==null) "" else "Вложение"
     }
+    fun loadSessions(done: (List<T.Session>)->Unit) {
+        send(T.GetActiveSessions()) { done((it as T.Sessions).sessions.toList()) }
+    }
+    fun terminateSession(session: T.Session, done: ()->Unit) {
+        if (stage=="Чаты" && !session.isCurrent) send(T.TerminateSession(session.id)) { done() }
+    }
     fun refreshProxy() {
         send(T.GetProxies()) { result ->
             val proxy = (result as T.AddedProxies).proxies.firstOrNull { it.isEnabled }

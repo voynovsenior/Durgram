@@ -79,6 +79,7 @@ fun SecurityCenter(m: Messenger) {
                 Switch(m.lockEnabled,m::changeLock)
             }
             if (m.stage=="Чаты") {
+                SessionPanel(m)
                 ProxyPanel(m)
                 Row(verticalAlignment=Alignment.CenterVertically) {
                     Text("Очищать медиакеш раз в сутки",Modifier.weight(1f))
@@ -115,5 +116,26 @@ private fun ProxyPanel(m: Messenger) {
             singleLine=true,visualTransformation=PasswordVisualTransformation())
         Button(onClick={m.setProxy(host.trim(),port.trim(),user,password,mtproto);password=""}) { Text("Подключить") }
         TextButton(onClick=m::directConnection) { Text("Отключить прокси") }
+    }
+}
+
+@Composable
+private fun SessionPanel(m: Messenger) {
+    var sessions by remember { mutableStateOf(emptyList<org.drinkless.tdlib.TdApi.Session>()) }
+    var selected by remember { mutableStateOf<org.drinkless.tdlib.TdApi.Session?>(null) }
+    OutlinedButton(onClick={m.loadSessions { sessions=it }}) { Text("Активные сеансы") }
+    sessions.forEach { session ->
+        Text("${session.deviceModel} · ${session.applicationName}")
+        if (session.isCurrent) Text("Это устройство")
+        else TextButton(onClick={selected=session}) { Text("Завершить сеанс") }
+    }
+    selected?.let { session ->
+        AlertDialog(onDismissRequest={selected=null},title={Text("Завершить сеанс?")},
+            text={Text("${session.applicationName} на ${session.deviceModel} потребует повторного входа.")},
+            confirmButton={TextButton(onClick={
+                selected=null
+                m.terminateSession(session) { m.loadSessions { sessions=it } }
+            }) { Text("Завершить") }},
+            dismissButton={TextButton(onClick={selected=null}) { Text("Отмена") }})
     }
 }
