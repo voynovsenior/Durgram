@@ -1,0 +1,43 @@
+name: Gravity official-source port
+on:
+  push:
+    branches: [gravity-upstream]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Test palette generator and native patch
+        run: |
+          cd upstream
+          python3 -m unittest -v
+          python3 gravity.py
+          git diff --exit-code -- themes
+      - name: Check existing Rust policy independently
+        run: |
+          rustc --test privacy/src/lib.rs -o "$RUNNER_TEMP/rust-policy-tests"
+          "$RUNNER_TEMP/rust-policy-tests"
+      - name: Retrieve pinned official sources
+        uses: actions/checkout@v4
+        with:
+          repository: TelegramMessenger/Telegram-Android
+          ref: 4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7
+          path: telegram-native
+          persist-credentials: false
+      - name: Apply native dark palette and verify scope
+        run: |
+          python3 upstream/prepare.py telegram-native
+          git -C telegram-native diff --stat
+          git -C telegram-native diff --binary > upstream/gravity-native.patch
+      - uses: actions/upload-artifact@v4
+        with:
+          name: gravity-native-theme-port
+          path: |
+            upstream/themes/*.attheme
+            upstream/gravity-native.patch
+            upstream/README.md
