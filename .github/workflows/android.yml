@@ -34,15 +34,26 @@ jobs:
       - run: python3 scripts/tdlib.py
       - run: rustup toolchain install 1.85.1 --profile minimal
       - run: ./scripts/policy.sh
-      - run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest
+      - run: ./gradlew :app:assembleDebug :app:assembleDebugAndroidTest :app:lintDebug
         env:
           TELEGRAM_API_ID: ${{ secrets.TELEGRAM_API_ID }}
           TELEGRAM_API_HASH: ${{ secrets.TELEGRAM_API_HASH }}
       - name: Verify and package
+        env:
+          APP_ID: ${{ secrets.TELEGRAM_API_ID }}
+          APP_HASH: ${{ secrets.TELEGRAM_API_HASH }}
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk dist/DURgram-arm64-alpha.apk
-          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose dist/DURgram-arm64-alpha.apk
+          if [[ -z "$APP_ID" && -z "$APP_HASH" ]]; then
+            apk="DURgram-arm64-visual-preview.apk"
+          elif [[ "$APP_ID" =~ ^[1-9][0-9]*$ && "$APP_HASH" =~ ^[0-9a-fA-F]{32}$ ]]; then
+            apk="DURgram-arm64-alpha.apk"
+          else
+            echo "Incomplete or invalid app credentials"
+            exit 1
+          fi
+          cp app/build/outputs/apk/debug/app-debug.apk "dist/$apk"
+          "$ANDROID_HOME/build-tools/34.0.0/apksigner" verify --verbose "dist/$apk"
           git archive --format=zip --prefix=DURgram/ HEAD > dist/DURgram-source.zip
           cd dist
           sha256sum *.apk *.zip > SHA256SUMS
@@ -50,7 +61,6 @@ jobs:
         with:
           name: DURgram-arm64-alpha
           path: dist/
-      - run: ./gradlew :app:lintDebug
   publish:
     needs: build
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
@@ -62,18 +72,25 @@ jobs:
         with:
           name: DURgram-arm64-alpha
           path: dist
-      - name: Require app credentials before publishing
-        env:
-          APP_ID: ${{ secrets.TELEGRAM_API_ID }}
-          APP_HASH: ${{ secrets.TELEGRAM_API_HASH }}
-        run: test -n "$APP_ID" && test "$APP_ID" -gt 0 && test -n "$APP_HASH"
       - name: Publish test prerelease
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          tag="alpha-${GITHUB_SHA:0:12}"
+          if [[ -f dist/DURgram-arm64-visual-preview.apk ]]; then
+            tag="visual-preview-${GITHUB_SHA:0:12}"
+            title="DURgram Gravity — visual preview"
+            notes="Offline design preview with fictional conversations. Telegram sign-in requires the project's API credentials. Android arm64 debug APK."
+          elif [[ -f dist/DURgram-arm64-alpha.apk ]]; then
+            tag="alpha-${GITHUB_SHA:0:12}"
+            title="DURgram Gravity $tag"
+            notes="Android arm64 debug APK. Telegram account sign-in must still be tested on a device."
+          else
+            echo "Expected APK missing"
+            exit 1
+          fi
+          notes="$notes Rust policy tests, compilation, application lint (generated TdApi excluded) and APK signature checks passed. Device tests and independent security audit are pending."
           if gh release view "$tag" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             echo "Release already exists"
           else
-            gh release create "$tag" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "DURgram Event Horizon $tag" --notes "Android arm64 debug build. Rust policy tests, compilation, application lint (generated TdApi excluded) and APK signature checks passed. Device tests and independent security audit are pending."
+            gh release create "$tag" dist/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "$title" --notes "$notes"
           fi

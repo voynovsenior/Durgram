@@ -40,9 +40,21 @@ class Messenger(val app: Application) : AndroidViewModel(app) {
     val messages = mutableStateMapOf<Long,T.Message>()
     private var generation = 0
     private val prefs = app.getSharedPreferences("appearance", 0)
-    var theme by mutableIntStateOf(prefs.getInt("theme",0))
+    var theme by mutableIntStateOf(prefs.getInt("theme",0).coerceIn(0,2))
         private set
-    var size by mutableIntStateOf(prefs.getInt("size",16))
+    var accent by mutableIntStateOf(prefs.getInt("accent", 0xFFD8D8E5.toInt()))
+        private set
+    var motion by mutableIntStateOf(prefs.getInt("motion", 2).coerceIn(0, 2))
+        private set
+    fun changeAccent(value: Int) {
+        accent = value or 0xFF000000.toInt()
+        prefs.edit().putInt("accent", accent).apply()
+    }
+    fun changeMotion(value: Int) {
+        motion = value.coerceIn(0, 2)
+        prefs.edit().putInt("motion", motion).apply()
+    }
+    var size by mutableIntStateOf(prefs.getInt("size",16).coerceIn(14,24))
         private set
     var secretOnly by mutableStateOf(prefs.getBoolean("secretOnly",false))
         private set
@@ -115,7 +127,7 @@ class Messenger(val app: Application) : AndroidViewModel(app) {
         try {
             send(T.SetTdlibParameters(false, root.path, File(root,"media").path, key,
                 true,true,true,true,fields[0].toInt(),fields[1],"ru","Android",
-                android.os.Build.VERSION.RELEASE,"0.3.0"))
+                android.os.Build.VERSION.RELEASE,BuildConfig.VERSION_NAME))
         } finally { key.fill(0) }
         stage = "Подключение"
     }
@@ -231,6 +243,33 @@ class Messenger(val app: Application) : AndroidViewModel(app) {
             storageLabel = "${info.filesSize / 1048576} МБ · база ${info.databaseSize / 1048576} МБ"
         }
     }
+    fun loadContacts(done: (List<T.User>) -> Unit) {
+        if (stage != "Чаты") return
+        send(T.GetContacts()) { result ->
+            val ids = (result as T.Users).userIds
+            if (ids.isEmpty()) { done(emptyList()); return@send }
+            val users = mutableListOf<T.User>()
+            var remaining = ids.size
+            ids.forEach { id ->
+                client.send(T.GetUser(id)) { response -> ui.post {
+                    if (response is T.User) users.add(response)
+                    remaining--
+                    if (remaining == 0 && stage == "Чаты") done(users.toList())
+                } }
+            }
+        }
+    }
+
+    fun loadProfile(done: (T.User) -> Unit) {
+        if (stage == "Чаты") send(T.GetMe()) { if (stage == "Чаты") done(it as T.User) }
+    }
+
+    fun openContact(user: T.User) {
+        if (stage == "Чаты") send(T.CreatePrivateChat(user.id, false)) {
+            if (stage == "Чаты") open(it as T.Chat)
+        }
+    }
+
     fun refresh() {
         client.send(T.LoadChats(T.ChatListMain(),100)) { result ->
             if (result is T.Error && result.code != 404) ui.post { notice = "Не удалось обновить чаты" }
