@@ -153,8 +153,9 @@ fun GravityAvatar(name: String, modifier: Modifier = Modifier, ring: Boolean = f
                   photo: T.File? = null, model: Messenger? = null, shape: androidx.compose.ui.graphics.Shape = CircleShape) {
     var path by remember(photo?.id) { mutableStateOf<String?>(null) }
     LaunchedEffect(photo?.id) { if(photo!=null) model?.loadAvatar(photo) { path=it } }
-    val bitmap by produceState<android.graphics.Bitmap?>(null,path) {
-        value = withContext(Dispatchers.IO) { path?.let { BitmapFactory.decodeFile(it) } }
+    var bitmap by remember(path) { mutableStateOf<android.graphics.Bitmap?>(null) }
+    LaunchedEffect(path) {
+        bitmap = withContext(Dispatchers.IO) { path?.let { BitmapFactory.decodeFile(it) } }
     }
     val colors = MaterialTheme.colorScheme
     Box(
