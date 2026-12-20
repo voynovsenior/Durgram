@@ -48,19 +48,19 @@ fun AppearancePanel(m: Messenger) {
     }
     GlassPanel(Modifier.fillMaxWidth()) {
         Text("Сообщения",style=MaterialTheme.typography.titleMedium)
-        ChoiceRows(listOf("Classic","Liquid Glass","Gravity"),a.bubble,a::setBubble)
+        ChoiceRows(listOf("Classic","Liquid Glass","Gravity"),a.bubble,a::changeBubble)
         MessageBubble("Пример сообщения","12:45 ✓✓",true,a.bubble,m.size)
         Text("Размер текста · ${m.size} sp")
         Slider(m.size.toFloat(),{m.style(m.theme,it.toInt())},valueRange=14f..24f,steps=9)
     }
     GlassPanel(Modifier.fillMaxWidth()) {
         Text("Профили",style=MaterialTheme.typography.titleMedium)
-        ChoiceRows(listOf("Classic","Gravity Glass","Фото в шапке"),a.profile,a::setProfile)
+        ChoiceRows(listOf("Classic","Gravity Glass","Фото в шапке"),a.profile,a::changeProfile)
     }
     GlassPanel(Modifier.fillMaxWidth()) {
         Text("Иконка приложения",style=MaterialTheme.typography.titleMedium)
         ChoiceRows(listOf("Classic Black","Gravity","Event Horizon","Liquid Glass"),a.icon) {
-            if(!a.setIcon(it)) error="Лаунчер не принял изменение иконки"
+            if(!a.changeIcon(it)) error="Лаунчер не принял изменение иконки"
         }
     }
     GlassPanel(Modifier.fillMaxWidth()) {
@@ -70,7 +70,7 @@ fun AppearancePanel(m: Messenger) {
         BlackHole(Modifier.fillMaxWidth().height(80.dp),animated=true)
         Text("Частота обновления (если поддерживается)")
         val rates=listOf(0,60,90,120)
-        ChoiceRows(listOf("Системная","60 Гц","90 Гц","120 Гц"),rates.indexOf(a.refreshRate)) { a.setRefresh(rates[it]) }
+        ChoiceRows(listOf("Системная","60 Гц","90 Гц","120 Гц"),rates.indexOf(a.refreshRate)) { a.changeRefresh(rates[it]) }
     }
     if(error.isNotBlank()) Text(error,color=MaterialTheme.colorScheme.error)
     TextButton(onClick={a.reset();m.changeMotion(2);m.style(0,16)}) { Text("Сбросить оформление") }

@@ -70,10 +70,10 @@ class Appearance(private val context: Context) {
         active=theme.name
         return true
     }
-    fun setBubble(value: Int) { bubble=value.coerceIn(0,2); prefs.edit().putInt("bubble",bubble).apply() }
-    fun setProfile(value: Int) { profile=value.coerceIn(0,2); prefs.edit().putInt("profile",profile).apply() }
-    fun setRefresh(value: Int) { refreshRate=value; prefs.edit().putInt("refresh",value).apply() }
-    fun setIcon(value: Int): Boolean {
+    fun changeBubble(value: Int) { bubble=value.coerceIn(0,2); prefs.edit().putInt("bubble",bubble).apply() }
+    fun changeProfile(value: Int) { profile=value.coerceIn(0,2); prefs.edit().putInt("profile",profile).apply() }
+    fun changeRefresh(value: Int) { refreshRate=value; prefs.edit().putInt("refresh",value).apply() }
+    fun changeIcon(value: Int): Boolean {
         if(value !in 0..3) return false
         val manager=context.packageManager
         val names=listOf("ClassicLauncher","GravityLauncher","HorizonLauncher","GlassLauncher")
@@ -89,6 +89,6 @@ class Appearance(private val context: Context) {
     }
     fun reset() {
         select("Event Horizon")
-        setBubble(1); setProfile(1); setRefresh(0); setIcon(1)
+        changeBubble(1); changeProfile(1); changeRefresh(0); changeIcon(1)
     }
 }
