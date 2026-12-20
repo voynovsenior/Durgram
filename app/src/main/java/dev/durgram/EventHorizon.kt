@@ -12,7 +12,7 @@ import androidx.compose.ui.unit.dp
 fun SecurityCenter(m: Messenger) {
     Text("Приватность",style=MaterialTheme.typography.titleLarge)
     GlassPanel(Modifier.fillMaxWidth()) {
-        Column(Modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+        Column(Modifier.fillMaxWidth().padding(4.dp),verticalArrangement=Arrangement.spacedBy(6.dp)) {
             Text("Соединение · ${m.connection}")
             Text("База · Android Keystore")
             Text("Логи TDLib · политика отключения")

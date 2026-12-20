@@ -34,6 +34,13 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import org.drinkless.tdlib.TdApi as T
+import android.graphics.BitmapFactory
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.layout.ContentScale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -42,24 +49,17 @@ private val GlassShape = RoundedCornerShape(24.dp)
 val LocalMotion = compositionLocalOf { 2 }
 val LocalGlass = compositionLocalOf { true }
 
-fun gravityColors(theme: Int, accent: Int): ColorScheme {
-    val chosen = Color(accent)
-    // Keep controls and their labels legible, including when a very dark hue is chosen.
+val LocalPalette = compositionLocalOf { GravityPalettes[1] }
+
+fun gravityColors(palette: GravityPalette): ColorScheme {
+    val chosen = Color(palette.accent)
     val visible = if (chosen.luminance() < .20f) lerp(chosen, Color.White, .62f) else chosen
-    val panel = when (theme) {
-        1 -> Color(0xFF151517)
-        2 -> Color.Black
-        else -> Color(0xFF0D0E11)
-    }
+    val panel = Color(palette.panel).let { if(it.luminance()>.15f) lerp(it,Color.Black,.72f) else it }
     return darkColorScheme(
-        primary = visible, onPrimary = Color.Black,
-        background = Color.Black, onBackground = Color(0xFFF5F5F7),
-        surface = panel, onSurface = Color(0xFFF5F5F7),
-        surfaceVariant = Color(0xFF17191E), onSurfaceVariant = Color(0xFFB2B4BE),
-        secondaryContainer = lerp(Color(0xFF17191E), visible, .14f),
-        onSecondaryContainer = Color(0xFFF5F5F7),
-        outline = Color(0xFF747782), outlineVariant = Color(0xFF292C34),
-        inverseSurface = Color(0xFFE5E6EA), inverseOnSurface = Color.Black
+        primary=visible,onPrimary=Color.Black,background=Color.Black,onBackground=Color.White,
+        surface=panel,onSurface=Color.White,surfaceVariant=Color(0xFF202024),onSurfaceVariant=Color(0xFFB2B4BE),
+        secondaryContainer=Color(palette.outgoing),onSecondaryContainer=Color.White,
+        outline=Color(0xFF747782),outlineVariant=Color(0xFF35353E)
     )
 }
 
@@ -72,15 +72,16 @@ fun GlassPanel(
 ) {
     val colors = MaterialTheme.colorScheme
     val glass = LocalGlass.current
+    val palette = LocalPalette.current
     val top = if (highlighted) colors.secondaryContainer else colors.surface
     val bottom = if (glass) lerp(top, Color.Black, .35f) else top
-    val rim = if (highlighted) colors.primary.copy(alpha = .46f) else Color.White.copy(alpha = .14f)
+    val rim = if (highlighted) colors.primary.copy(alpha = palette.glow/100f) else Color.White.copy(alpha = palette.glow/300f)
     Column(
         modifier.clip(shape)
-            .background(Brush.verticalGradient(listOf(lerp(top, Color.White, if (glass) .045f else 0f), bottom)))
+            .background(Brush.verticalGradient(listOf(lerp(top, Color.White, if (glass) palette.glass/500f else 0f), bottom)))
             .border(1.dp, Brush.linearGradient(listOf(rim, colors.outlineVariant, rim.copy(alpha = .45f))), shape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(8.dp),
+            .padding(10.dp),
+        verticalArrangement = Arrangement.spacedBy(6.dp),
         content = content
     )
 }
@@ -139,43 +140,58 @@ fun BlackHole(modifier: Modifier = Modifier, animated: Boolean = false) {
 @Composable
 fun HorizonHeader(modifier: Modifier = Modifier, subtitle: String? = null) {
     Row(modifier, verticalAlignment = Alignment.CenterVertically) {
-        BlackHole(Modifier.size(46.dp))
+        BlackHole(Modifier.size(32.dp))
         Column {
-            Text("DURgram", style = MaterialTheme.typography.headlineSmall)
+            Text("DURgram", style = MaterialTheme.typography.titleLarge)
             subtitle?.let { Text(it, color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.labelSmall) }
         }
     }
 }
 
 @Composable
-fun GravityAvatar(name: String, modifier: Modifier = Modifier, ring: Boolean = false) {
+fun GravityAvatar(name: String, modifier: Modifier = Modifier, ring: Boolean = false,
+                  photo: T.File? = null, model: Messenger? = null, shape: androidx.compose.ui.graphics.Shape = CircleShape) {
+    var path by remember(photo?.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(photo?.id) { if(photo!=null) model?.loadAvatar(photo) { path=it } }
+    val bitmap by produceState<android.graphics.Bitmap?>(null,path) {
+        value = withContext(Dispatchers.IO) { path?.let { BitmapFactory.decodeFile(it) } }
+    }
     val colors = MaterialTheme.colorScheme
     Box(
-        modifier.size(50.dp).clip(CircleShape)
+        modifier.size(50.dp).clip(shape)
             .background(Brush.linearGradient(listOf(colors.surfaceVariant, Color.Black)))
-            .border(if (ring) 2.dp else 1.dp, if (ring) colors.primary else colors.outlineVariant, CircleShape),
+            .border(if (ring) 2.dp else 1.dp, if (ring) colors.primary else colors.outlineVariant, shape),
         contentAlignment = Alignment.Center
     ) {
-        Text(name.trim().take(1).uppercase().ifEmpty { "·" }, color = colors.onSurface, fontSize = 21.sp)
+        val image=bitmap
+        if(image!=null) Image(image.asImageBitmap(),null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
+        else Text(name.trim().take(1).uppercase().ifEmpty { "·" },color=colors.onSurface,fontSize=19.sp)
     }
 }
 
 @Composable
-fun ConversationRow(title: String, preview: String, unread: Int, modifier: Modifier = Modifier, onClick: () -> Unit) {
+fun ConversationRow(title: String, preview: String, unread: Int, modifier: Modifier = Modifier,
+                    timestamp: String = "", photo: T.File? = null, model: Messenger? = null, onClick: () -> Unit) {
     val colors = MaterialTheme.colorScheme
-    GlassPanel(modifier.fillMaxWidth().clip(GlassShape).clickable(onClick = onClick)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            GravityAvatar(title, ring = unread > 0)
-            Column(Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text(title, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(preview, color = colors.onSurfaceVariant, maxLines = 1, overflow = TextOverflow.Ellipsis,
-                    style = MaterialTheme.typography.bodyMedium)
-            }
-            if (unread > 0) Surface(shape = CircleShape, color = colors.primary, contentColor = colors.onPrimary) {
-                Text(if (unread > 999) "999+" else unread.toString(), Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
-                    style = MaterialTheme.typography.labelMedium)
+    Column(modifier.fillMaxWidth().clickable(onClick=onClick)) {
+        Row(Modifier.fillMaxWidth().heightIn(min=68.dp).padding(horizontal=12.dp, vertical=7.dp),
+            verticalAlignment=Alignment.CenterVertically) {
+            GravityAvatar(title, photo=photo, model=model)
+            Column(Modifier.weight(1f).padding(start=12.dp,end=8.dp)) {
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text(title,Modifier.weight(1f),fontSize=16.sp,maxLines=1,overflow=TextOverflow.Ellipsis,
+                        fontWeight=androidx.compose.ui.text.font.FontWeight.Medium)
+                    if(timestamp.isNotEmpty()) Text(timestamp,fontSize=11.sp,color=colors.onSurfaceVariant)
+                }
+                Row(verticalAlignment=Alignment.CenterVertically) {
+                    Text(preview,Modifier.weight(1f),color=colors.onSurfaceVariant,maxLines=1,overflow=TextOverflow.Ellipsis,fontSize=14.sp)
+                    if(unread>0) Surface(shape=CircleShape,color=colors.primary,contentColor=colors.onPrimary) {
+                        Text(if(unread>999) "999+" else unread.toString(),Modifier.padding(horizontal=7.dp,vertical=2.dp),fontSize=12.sp)
+                    }
+                }
             }
         }
+        HorizontalDivider(Modifier.padding(start=74.dp),color=colors.outlineVariant.copy(alpha=.55f))
     }
 }
 
@@ -186,18 +202,18 @@ enum class Destination(val title: String) {
 @Composable
 fun GravityNavigation(selected: Destination, onSelect: (Destination) -> Unit) {
     val colors = MaterialTheme.colorScheme
-    GlassPanel(Modifier.fillMaxWidth(), shape = RoundedCornerShape(32.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+    Surface(Modifier.fillMaxWidth().padding(horizontal=10.dp,vertical=3.dp).height(56.dp),shape=RoundedCornerShape(28.dp),color=colors.surface, border=androidx.compose.foundation.BorderStroke(1.dp,colors.outlineVariant)) {
+        Row(Modifier.fillMaxWidth().padding(3.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Destination.entries.forEach { item ->
                 val active = item == selected
                 Column(
                     Modifier.weight(1f).clip(RoundedCornerShape(22.dp))
                         .background(if (active) colors.secondaryContainer else Color.Transparent)
-                        .selectable(selected=active,role=Role.Tab,onClick = { onSelect(item) }).padding(vertical = 9.dp),
+                        .selectable(selected=active,role=Role.Tab,onClick = { onSelect(item) }).padding(vertical = 4.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     NavGlyph(item, if (active) colors.primary else colors.onSurfaceVariant)
-                    Spacer(Modifier.height(4.dp))
+                    Spacer(Modifier.height(1.dp))
                     Text(item.title, color = if (active) colors.primary else colors.onSurfaceVariant,
                         style = MaterialTheme.typography.labelMedium)
                 }
@@ -208,7 +224,7 @@ fun GravityNavigation(selected: Destination, onSelect: (Destination) -> Unit) {
 
 @Composable
 private fun NavGlyph(item: Destination, tint: Color) {
-    Canvas(Modifier.size(23.dp)) {
+    Canvas(Modifier.size(21.dp)) {
         val s = size.minDimension / 24f
         val stroke = Stroke(1.7f * s)
         when (item) {
@@ -233,48 +249,23 @@ private fun NavGlyph(item: Destination, tint: Color) {
     }
 }
 
+
 @Composable
-fun AppearancePanel(m: Messenger) {
-    Text("Оформление", style = MaterialTheme.typography.headlineSmall)
-    GlassPanel(Modifier.fillMaxWidth()) {
-        Text("Поверхности", style = MaterialTheme.typography.titleMedium)
-        listOf("Чёрное жидкое стекло", "Матовый обсидиан", "AMOLED").forEachIndexed { index, name ->
-            Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).clickable { m.style(index, m.size) },
-                verticalAlignment = Alignment.CenterVertically) {
-                RadioButton(selected = m.theme == index, onClick = null, modifier = Modifier.padding(12.dp))
-                Text(name)
-            }
-        }
-    }
-    GlassPanel(Modifier.fillMaxWidth()) {
-        Text("Акцент", style = MaterialTheme.typography.titleMedium)
-        val presets = listOf(0xFFD8D8E5.toInt(),0xFFFFFFFF.toInt(),0xFFA8A1FF.toInt(),0xFF83CDE5.toInt(),0xFFFF8FA3.toInt(),0xFF94E1B7.toInt())
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly) {
-            presets.forEach { preset ->
-                Box(Modifier.size(34.dp).clip(CircleShape).background(Color(preset))
-                    .border(if(m.accent == preset) 3.dp else 1.dp, Color.White.copy(alpha=.75f),CircleShape)
-                    .semantics { contentDescription = "Акцент #" + String.format(java.util.Locale.ROOT,"%06X",preset and 0xFFFFFF) }
-                    .selectable(selected=m.accent==preset,role=Role.RadioButton,onClick={ m.changeAccent(preset) }))
-            }
-        }
-        var hex by remember(m.accent) { mutableStateOf(String.format(java.util.Locale.ROOT,"%06X",m.accent and 0xFFFFFF)) }
-        val valid = hex.matches(Regex("[0-9A-Fa-f]{6}"))
-        OutlinedTextField(hex,{hex=it.removePrefix("#").take(6)},Modifier.fillMaxWidth(),
-            label={Text("HEX · RRGGBB")},singleLine=true,isError=hex.isNotEmpty() && !valid)
-        Button(enabled=valid,onClick={ m.changeAccent((0xFF000000L or hex.toLong(16)).toInt()) }) { Text("Применить цвет") }
-        Text("Цвет акцента адаптируется для читаемости на чёрном фоне.",style=MaterialTheme.typography.bodySmall,
-            color=MaterialTheme.colorScheme.onSurfaceVariant)
-    }
-    GlassPanel(Modifier.fillMaxWidth()) {
-        Text("Анимации",style=MaterialTheme.typography.titleMedium)
-        listOf("Выключены", "Плавные", "Космические").forEachIndexed { index, name ->
-            Row(Modifier.fillMaxWidth().clickable { m.changeMotion(index) },verticalAlignment=Alignment.CenterVertically) {
-                RadioButton(selected=m.motion==index,onClick=null,modifier=Modifier.padding(12.dp))
-                Text(name)
-            }
-        }
-        BlackHole(Modifier.fillMaxWidth().height(104.dp),animated=true)
-        Text("Размер текста · ${m.size} sp")
-        Slider(value=m.size.toFloat(),onValueChange={ m.style(m.theme,it.toInt()) },valueRange=14f..24f,steps=9)
+fun MessageBubble(body: String, meta: String, outgoing: Boolean, style: Int, textSize: Int,
+                  modifier: Modifier = Modifier) {
+    val p=LocalPalette.current
+    val raw=Color(if(outgoing) p.outgoing else p.incoming)
+    val color=if(style==0) raw else lerp(raw,Color.Black,.18f)
+    val text=if(color.luminance()>.40f) Color.Black else Color.White
+    val shape=if(style==0) RoundedCornerShape(15.dp,15.dp,if(outgoing) 3.dp else 15.dp,if(outgoing) 15.dp else 3.dp)
+        else RoundedCornerShape(16.dp)
+    val fill=if(style==0) Brush.verticalGradient(listOf(color,color))
+        else Brush.verticalGradient(listOf(lerp(color,Color.White,p.glass/500f),color))
+    val edge=if(style==2) MaterialTheme.colorScheme.primary.copy(alpha=p.glow/100f) else Color.White.copy(alpha=.12f)
+    Column(modifier.widthIn(max=300.dp).clip(shape).background(fill)
+        .then(if(style==0) Modifier else Modifier.border(1.dp,edge,shape))
+        .padding(horizontal=11.dp,vertical=6.dp)) {
+        Text(body,color=text,fontSize=textSize.sp)
+        Text(meta,Modifier.align(Alignment.End),color=text.copy(alpha=.74f),fontSize=11.sp)
     }
 }

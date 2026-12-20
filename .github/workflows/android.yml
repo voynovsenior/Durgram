@@ -78,11 +78,11 @@ jobs:
         run: |
           if [[ -f dist/DURgram-arm64-visual-preview.apk ]]; then
             tag="visual-preview-${GITHUB_SHA:0:12}"
-            title="DURgram Gravity — visual preview"
+            title="DURgram 0.5.0 Gravity Alpha — visual preview"
             notes="Offline design preview with fictional conversations. Telegram sign-in requires the project's API credentials. Android arm64 debug APK."
           elif [[ -f dist/DURgram-arm64-alpha.apk ]]; then
             tag="alpha-${GITHUB_SHA:0:12}"
-            title="DURgram Gravity $tag"
+            title="DURgram 0.5.0 Gravity Alpha $tag"
             notes="Android arm64 debug APK. Telegram account sign-in must still be tested on a device."
           else
             echo "Expected APK missing"

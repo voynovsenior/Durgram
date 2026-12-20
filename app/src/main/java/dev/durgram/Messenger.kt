@@ -28,6 +28,9 @@ class Messenger(val app: Application) : AndroidViewModel(app) {
     var selected by mutableStateOf<T.Chat?>(null)
         private set
     val chats = mutableStateMapOf<Long,T.Chat>()
+    val appearance = Appearance(app)
+    val chatDates = mutableStateMapOf<Long,Int>()
+    val readOutbox = mutableStateMapOf<Long,Long>()
     val previews = mutableStateMapOf<Long,String>()
     val unread = mutableStateMapOf<Long,Int>()
     var connection by mutableStateOf("Ожидание")
@@ -44,14 +47,14 @@ class Messenger(val app: Application) : AndroidViewModel(app) {
         private set
     var accent by mutableIntStateOf(prefs.getInt("accent", 0xFFD8D8E5.toInt()))
         private set
-    var motion by mutableIntStateOf(prefs.getInt("motion", 2).coerceIn(0, 2))
+    var motion by mutableIntStateOf(prefs.getInt("motion", 2).coerceIn(0, 3))
         private set
     fun changeAccent(value: Int) {
         accent = value or 0xFF000000.toInt()
         prefs.edit().putInt("accent", accent).apply()
     }
     fun changeMotion(value: Int) {
-        motion = value.coerceIn(0, 2)
+        motion = value.coerceIn(0, 3)
         prefs.edit().putInt("motion", motion).apply()
     }
     var size by mutableIntStateOf(prefs.getInt("size",16).coerceIn(14,24))
@@ -161,7 +164,7 @@ class Messenger(val app: Application) : AndroidViewModel(app) {
                     is T.AuthorizationStateWaitEmailAddress -> "Почта"
                     is T.AuthorizationStateWaitEmailCode -> "Код из письма"
                     is T.AuthorizationStateReady -> { refresh(); storage(); refreshProxy(); maybeClean(); "Чаты" }
-                    is T.AuthorizationStateClosed -> { selected=null; generation++; messages.clear(); chats.clear(); order.clear(); previews.clear(); unread.clear(); connect(); "Запуск" }
+                    is T.AuthorizationStateClosed -> { selected=null; generation++; messages.clear(); chats.clear(); order.clear(); previews.clear(); unread.clear(); chatDates.clear(); readOutbox.clear(); connect(); "Запуск" }
                     is T.AuthorizationStateLoggingOut, is T.AuthorizationStateClosing -> "Завершение сеанса"
                     else -> "Способ входа пока не поддерживается"
                 }
@@ -171,6 +174,7 @@ class Messenger(val app: Application) : AndroidViewModel(app) {
                 position(event.chat.id,event.chat.positions)
                 preview(event.chat.id,event.chat.lastMessage)
                 unread[event.chat.id] = event.chat.unreadCount
+                readOutbox[event.chat.id] = event.chat.lastReadOutboxMessageId
             }
             is T.UpdateChatPosition -> if (event.position.list is T.ChatListMain) {
                 position(event.chatId,arrayOf(event.position))
@@ -179,6 +183,7 @@ class Messenger(val app: Application) : AndroidViewModel(app) {
                 position(event.chatId,event.positions)
                 preview(event.chatId,event.lastMessage)
             }
+            is T.UpdateChatReadOutbox -> readOutbox[event.chatId] = event.lastReadOutboxMessageId
             is T.UpdateChatReadInbox -> unread[event.chatId] = event.unreadCount
             is T.UpdateConnectionState -> connection = when(event.state) {
                 is T.ConnectionStateReady -> "подключено"
@@ -207,6 +212,7 @@ class Messenger(val app: Application) : AndroidViewModel(app) {
         }
     }
     private fun preview(id: Long, msg: T.Message?) {
+        chatDates[id] = msg?.date ?: 0
         previews[id] = (msg?.content as? T.MessageText)?.text?.text ?: if(msg==null) "" else "Вложение"
     }
     fun loadSessions(done: (List<T.Session>)->Unit) {
@@ -260,6 +266,21 @@ class Messenger(val app: Application) : AndroidViewModel(app) {
         }
     }
 
+    fun loadCountries(done: (List<T.CountryInfo>)->Unit) {
+        if(stage=="Телефон") send(T.GetCountries()) { done((it as T.Countries).countries.filterNot { c -> c.isHidden }) }
+    }
+    fun loadAvatar(file: T.File, done: (String?) -> Unit) {
+        if (stage != "Чаты") return
+        if(file.local.isDownloadingCompleted) { done(file.local.path); return }
+        if(!file.local.canBeDownloaded) return
+        client.send(T.DownloadFile(file.id, 4, 0, 0, true)) { result ->
+            ui.post { if(stage=="Чаты" && result is T.File && result.local.isDownloadingCompleted) done(result.local.path) }
+        }
+    }
+    fun loadChatProfile(chat: T.Chat, done: (T.User) -> Unit) {
+        val userId = (chat.type as? T.ChatTypePrivate)?.userId ?: return
+        if(stage=="Чаты") send(T.GetUser(userId)) { done(it as T.User) }
+    }
     fun loadProfile(done: (T.User) -> Unit) {
         if (stage == "Чаты") send(T.GetMe()) { if (stage == "Чаты") done(it as T.User) }
     }

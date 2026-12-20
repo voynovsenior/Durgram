@@ -1,8 +1,12 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
     <uses-permission android:name="android.permission.INTERNET"/>
-    <application android:name=".DurgramApp" android:allowBackup="false" android:label="DURgram" android:icon="@drawable/ic_horizon" android:usesCleartextTraffic="false" android:theme="@style/DurgramTheme">
-        <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize">
-            <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
+    <application android:name=".DurgramApp" android:allowBackup="false" android:label="DURgram" android:icon="@mipmap/launcher_gravity" android:usesCleartextTraffic="false" android:theme="@style/DurgramTheme">
+        <activity android:name=".MainActivity" android:exported="false" android:windowSoftInputMode="adjustResize">
+            
         </activity>
+        <activity-alias android:name=".ClassicLauncher" android:targetActivity=".MainActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/launcher_classic"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
+        <activity-alias android:name=".GravityLauncher" android:targetActivity=".MainActivity" android:exported="true" android:enabled="true" android:icon="@mipmap/launcher_gravity"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
+        <activity-alias android:name=".HorizonLauncher" android:targetActivity=".MainActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/launcher_horizon"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
+        <activity-alias android:name=".GlassLauncher" android:targetActivity=".MainActivity" android:exported="true" android:enabled="false" android:icon="@mipmap/launcher_glass"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
     </application>
 </manifest>
