@@ -34,6 +34,8 @@ jobs:
           python3 upstream/prepare.py telegram-native
           git -C telegram-native diff --stat
           git -C telegram-native diff --binary > upstream/gravity-native.patch
+          cp telegram-native/LICENSE upstream/UPSTREAM-LICENSE
+          printf '%s\n' 4a0740dc2a41e53bbb563eee9dafdcf3999bb8d7 > upstream/UPSTREAM-COMMIT
       - uses: actions/upload-artifact@v4
         with:
           name: gravity-native-theme-port
@@ -41,3 +43,32 @@ jobs:
             upstream/themes/*.attheme
             upstream/gravity-native.patch
             upstream/README.md
+            upstream/UPSTREAM-LICENSE
+            upstream/UPSTREAM-COMMIT
+            upstream/gravity.py
+            upstream/prepare.py
+            upstream/test_gravity.py
+  publish-theme-preview:
+    needs: verify
+    if: github.event_name == 'push' && github.ref == 'refs/heads/gravity-upstream'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: gravity-native-theme-port
+          path: preview
+      - name: Publish explicitly theme-only prerelease
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd preview
+          zip -r ../Gravity-native-theme-preview.zip .
+          cd ..
+          sha256sum Gravity-native-theme-preview.zip > SHA256SUMS
+          gh release create "native-theme-${GITHUB_SHA:0:12}" \
+            --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease \
+            --title "Gravity native theme preview — no APK" \
+            --notes "Six native Telegram Android themes and source overlay tested against the pinned official 13.4.6 source. No APK, no new client or privacy features; Rust policy unit tests are independent. Not a stable DURgram release." \
+            Gravity-native-theme-preview.zip SHA256SUMS preview/themes/*.attheme
